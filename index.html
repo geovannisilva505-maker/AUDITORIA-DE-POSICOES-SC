@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Auditoria de Posições — SAP WM (A4 Frente e Verso)</title>
+    <title>Auditoria de Posições — SAP WM (A4 Frente e Verso / Multi-Lotes)</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <style>
         :root {
@@ -72,21 +72,16 @@
             transition: transform 0.2s ease, background-color 0.2s ease;
         }
 
-        .badge-saved.pulse {
-            transform: scale(1.05);
-            background: #bbf7d0;
-        }
-
-        /* Área de Upload */
+        /* Área de Upload Múltiplo */
         .upload-zone {
             border: 2px dashed #94a3b8;
             border-radius: 8px;
-            padding: 22px 16px;
+            padding: 20px 16px;
             text-align: center;
             background: #f8fafc;
             cursor: pointer;
             transition: all 0.2s ease;
-            margin-bottom: 16px;
+            margin-bottom: 12px;
             display: block;
         }
 
@@ -104,6 +99,72 @@
         .upload-zone span {
             font-size: 0.83rem;
             color: var(--text-muted);
+        }
+
+        /* Lista de Arquivos Carregados (Chips) */
+        .loaded-files-bar {
+            display: none;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 10px 12px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            align-items: center;
+        }
+
+        .loaded-files-bar.visible {
+            display: flex;
+        }
+
+        .files-bar-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-right: 4px;
+        }
+
+        .file-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: #ffffff;
+            border: 1px solid #93c5fd;
+            color: var(--primary);
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+        }
+
+        .file-chip .chip-meta {
+            color: #475569;
+            font-weight: 500;
+            font-size: 0.76rem;
+        }
+
+        .file-chip-remove {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            font-size: 0.75rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            transition: background 0.15s;
+        }
+
+        .file-chip-remove:hover {
+            background: #fca5a5;
         }
 
         /* Seletor de Finalidade com barra deslizante bidirecional */
@@ -204,7 +265,7 @@
         }
 
         .product-fields-wrapper.visible {
-            max-height: 280px;
+            max-height: 320px;
             opacity: 1;
             margin-bottom: 16px;
             pointer-events: auto;
@@ -258,7 +319,7 @@
         /* Caixas de Seleção Inferiores com Toggle Switch Animado */
         .checkbox-row {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
             gap: 10px;
             padding: 12px;
             background: #f8fafc;
@@ -277,7 +338,7 @@
             border: 1.5px solid #cbd5e1;
             border-radius: 7px;
             cursor: pointer;
-            font-size: 0.86rem;
+            font-size: 0.85rem;
             font-weight: 600;
             color: var(--text-muted);
             user-select: none;
@@ -527,7 +588,7 @@
             border: 1.5px solid #000;
             background: #f1f5f9;
             border-radius: 3px;
-            font-size: 9pt;
+            font-size: 8.8pt;
             color: #000;
         }
 
@@ -545,12 +606,12 @@
             display: flex;
             flex-direction: row;
             align-items: flex-start;
-            gap: 8mm;
+            gap: 7mm;
         }
 
         .tables-wrapper.two-columns .table-col {
             flex: 1 1 0;
-            width: calc(50% - 4mm);
+            width: calc(50% - 3.5mm);
             min-width: 0;
         }
 
@@ -565,19 +626,19 @@
             color: #000;
             font-weight: 800;
             text-align: left;
-            padding: 4.5px 5px;
+            padding: 4px 4px;
             border: 1.2px solid #000;
             text-transform: uppercase;
-            font-size: 7.5pt;
+            font-size: 7.2pt;
             white-space: nowrap;
         }
 
         table.audit-table td {
-            padding: 3.8px 5px;
+            padding: 3.5px 4px;
             border: 1px solid #334155;
             color: #000;
             vertical-align: middle;
-            font-size: 8.5pt;
+            font-size: 8.2pt;
             line-height: 1.15;
         }
 
@@ -586,15 +647,15 @@
         }
 
         .col-idx {
-            width: 24px;
+            width: 22px;
             text-align: center !important;
             color: #475569 !important;
-            font-size: 7.5pt !important;
+            font-size: 7.2pt !important;
             white-space: nowrap;
         }
 
         .col-tipodep {
-            width: 46px;
+            width: 40px;
             text-align: center !important;
             font-weight: 700;
             white-space: nowrap;
@@ -603,22 +664,30 @@
         .col-address {
             font-family: "Consolas", "Courier New", monospace;
             font-weight: 700;
-            font-size: 9pt !important;
-            letter-spacing: 0.2px;
+            font-size: 8.6pt !important;
+            letter-spacing: 0.15px;
             white-space: nowrap !important;
             word-break: keep-all !important;
         }
 
+        .col-lote {
+            font-family: "Consolas", "Courier New", monospace;
+            font-weight: 700;
+            font-size: 8pt !important;
+            text-align: center !important;
+            white-space: nowrap !important;
+        }
+
         .col-check {
-            width: 28px;
+            width: 24px;
             text-align: center !important;
             white-space: nowrap;
         }
 
         .check-box-print {
             display: inline-block;
-            width: 12px;
-            height: 12px;
+            width: 11px;
+            height: 11px;
             border: 1.3px solid #000;
             border-radius: 1.5px;
             vertical-align: middle;
@@ -626,7 +695,7 @@
 
         .col-obs {
             width: auto;
-            min-width: 44px;
+            min-width: 36px;
         }
 
         .sheet-footer {
@@ -719,15 +788,18 @@
     <!-- Painel de Configuração (Não sai na impressão) -->
     <div class="control-panel no-print">
         <div class="panel-header">
-            <h1>📋 Auditoria de Posições — SAP WM (A4 Frente e Verso)</h1>
+            <h1>📋 Auditoria de Posições — SAP WM (A4 Frente e Verso / Multi-Lotes)</h1>
             <span class="badge-saved" id="memoryStatus">✓ Formato salvo automaticamente</span>
         </div>
 
         <label class="upload-zone" id="dropZone" for="fileInput">
-            <input type="file" id="fileInput" accept=".xml,.html,.htm,.xlsx,.xls,.csv,.txt" style="display: none;">
-            <p id="uploadTitle">Clique aqui ou arraste o arquivo SAP (.XLS, .XML, .HTML) ou planilha</p>
-            <span id="uploadSubtitle">Lê automaticamente os arquivos UTF-16/TSV do SAP, extraindo Tipo de Depósito e Posições inteiras em A4</span>
+            <input type="file" id="fileInput" multiple accept=".xml,.html,.htm,.xlsx,.xls,.csv,.txt" style="display: none;">
+            <p id="uploadTitle">Clique aqui ou arraste um ou vários arquivos SAP (.XLS, .XML, .HTML, .CSV)</p>
+            <span id="uploadSubtitle">Selecione vários arquivos de uma vez (ou adicione mais) para juntar diferentes lotes do mesmo produto na mesma folha</span>
         </label>
+
+        <!-- Barra com os arquivos carregados -->
+        <div class="loaded-files-bar" id="loadedFilesBar"></div>
 
         <!-- Seletor de Finalidade com barra deslizante bidirecional -->
         <div class="mode-bar" id="modeBar">
@@ -738,7 +810,7 @@
             </button>
             <button type="button" class="mode-tab" id="tabProduct" data-mode="product">
                 <span class="mode-dot"></span>
-                <span>💊 Contagem de Produto Específico (Medicamento + Lote)</span>
+                <span>💊 Contagem de Produto Específico (Multi-Lotes)</span>
             </button>
         </div>
 
@@ -757,14 +829,14 @@
                     <input type="text" id="medNameInput" placeholder="Ex: VACHPV NONAV SUSP 1SER 0,5ML MSD">
                 </div>
                 <div class="form-group">
-                    <label for="loteColSelect">Coluna do Lote no Arquivo</label>
+                    <label for="loteColSelect">Coluna do Lote nos Arquivos</label>
                     <select id="loteColSelect" disabled>
                         <option value="__manual__">Digitar manualmente...</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="loteValueInput">Lote (Auto ou Manual)</label>
-                    <input type="text" id="loteValueInput" placeholder="Ex: A010724">
+                    <label for="loteValueInput">Lotes Consolidados (Auto ou Manual)</label>
+                    <input type="text" id="loteValueInput" placeholder="Ex: A010724, B020815">
                 </div>
             </div>
         </div>
@@ -816,6 +888,10 @@
                 <span>Ordenar (Tipo Dep. + Posição)</span>
                 <span class="toggle-switch"></span>
             </button>
+            <button type="button" class="toggle-card checked" id="toggleShowLoteCol" role="switch" aria-checked="true">
+                <span>Coluna "Lote" na lista (Produto)</span>
+                <span class="toggle-switch"></span>
+            </button>
             <button type="button" class="toggle-card checked" id="toggleShowObs" role="switch" aria-checked="true">
                 <span>Incluir coluna "Observação"</span>
                 <span class="toggle-switch"></span>
@@ -829,7 +905,7 @@
         <div class="actions-bar">
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <button type="button" class="btn btn-clear-data" id="btnClearData" disabled>
-                    🗑️ Limpar Dados / Novo Arquivo
+                    🗑️ Limpar Dados / Novos Arquivos
                 </button>
                 <button type="button" class="btn btn-outline-danger" id="btnResetMemory">
                     Resetar Formato Salvo
@@ -846,32 +922,35 @@
     <!-- Área de Folhas A4 Enquadradas -->
     <div id="pagesContainer" class="a4-preview-wrapper">
         <div class="a4-page-empty">
-            Carregue seu arquivo SAP (.XLS, .XML, .HTML) ou planilha acima para gerar a lista com Tipo de Depósito e Posição.
+            Carregue um ou mais arquivos SAP (.XLS, .XML, .HTML) acima para gerar a lista unificada com Tipo de Depósito e Posição.
         </div>
     </div>
 </div>
 
 <script>
-    const STORAGE_KEY = 'auditoria_posicoes_wm_v15_toggles';
+    const STORAGE_KEY = 'auditoria_posicoes_wm_v16_multifiles';
 
-    // Estado central reativo (nunca fica travado)
+    // Estado central reativo
     let appState = {
         mode: 'empty',
         unique: true,
         sort: true,
+        showLoteCol: true,
         showObs: true,
         twoCols: true
     };
 
-    let rawRows = [];
-    let isStructuredTags = false;
-    let detectedTopMaterial = '';
+    // Lista de arquivos carregados: [{ id, name, rows, isStructuredTags, headerRowIdx, topMaterial }]
+    let loadedFiles = [];
+    let loteInputManuallyEdited = false;
+    let medInputManuallyEdited = false;
 
     // Elementos DOM
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
     const uploadTitle = document.getElementById('uploadTitle');
     const uploadSubtitle = document.getElementById('uploadSubtitle');
+    const loadedFilesBar = document.getElementById('loadedFilesBar');
 
     const modeBar = document.getElementById('modeBar');
     const tabEmpty = document.getElementById('tabEmpty');
@@ -893,6 +972,7 @@
 
     const toggleUnique = document.getElementById('toggleUnique');
     const toggleSort = document.getElementById('toggleSort');
+    const toggleShowLoteCol = document.getElementById('toggleShowLoteCol');
     const toggleShowObs = document.getElementById('toggleShowObs');
     const toggleTwoCols = document.getElementById('toggleTwoCols');
 
@@ -909,6 +989,7 @@
             if (saved && typeof saved === 'object') {
                 if (typeof saved.unique === 'boolean') appState.unique = saved.unique;
                 if (typeof saved.sort === 'boolean') appState.sort = saved.sort;
+                if (typeof saved.showLoteCol === 'boolean') appState.showLoteCol = saved.showLoteCol;
                 if (typeof saved.showObs === 'boolean') appState.showObs = saved.showObs;
                 if (typeof saved.twoCols === 'boolean') appState.twoCols = saved.twoCols;
                 if (saved.mode === 'empty' || saved.mode === 'product') {
@@ -934,6 +1015,7 @@
                 mode: appState.mode,
                 unique: appState.unique,
                 sort: appState.sort,
+                showLoteCol: appState.showLoteCol,
                 showObs: appState.showObs,
                 twoCols: appState.twoCols,
                 savedTipoIdx: tipoDepSelect.value !== '' ? tipoDepSelect.value : currentSaved.savedTipoIdx,
@@ -951,7 +1033,6 @@
     }
 
     function syncControlsUI() {
-        // Sincroniza abas e slider
         const isProduct = appState.mode === 'product';
         if (isProduct) {
             modeBar.classList.add('is-product');
@@ -965,12 +1046,14 @@
             productFieldsWrapper.classList.remove('visible');
         }
 
-        // Sincroniza toggle switches inferiores
         toggleUnique.classList.toggle('checked', appState.unique);
         toggleUnique.setAttribute('aria-checked', String(appState.unique));
 
         toggleSort.classList.toggle('checked', appState.sort);
         toggleSort.setAttribute('aria-checked', String(appState.sort));
+
+        toggleShowLoteCol.classList.toggle('checked', appState.showLoteCol);
+        toggleShowLoteCol.setAttribute('aria-checked', String(appState.showLoteCol));
 
         toggleShowObs.classList.toggle('checked', appState.showObs);
         toggleShowObs.setAttribute('aria-checked', String(appState.showObs));
@@ -979,14 +1062,56 @@
         toggleTwoCols.setAttribute('aria-checked', String(appState.twoCols));
     }
 
+    function renderLoadedFilesBar() {
+        if (loadedFiles.length === 0) {
+            loadedFilesBar.classList.remove('visible');
+            loadedFilesBar.innerHTML = '';
+            uploadTitle.textContent = 'Clique aqui ou arraste um ou vários arquivos SAP (.XLS, .XML, .HTML, .CSV)';
+            uploadSubtitle.textContent = 'Selecione vários arquivos de uma vez (ou adicione mais) para juntar diferentes lotes do mesmo produto na mesma folha';
+            btnClearData.disabled = true;
+            return;
+        }
+
+        btnClearData.disabled = false;
+        uploadTitle.textContent = `📂 ${loadedFiles.length} ${loadedFiles.length === 1 ? 'arquivo carregado' : 'arquivos carregados'} — Clique ou arraste para adicionar mais arquivos`;
+        uploadSubtitle.textContent = 'Todos os arquivos abaixo serão somados na mesma folha de auditoria';
+
+        loadedFilesBar.classList.add('visible');
+        let html = `<span class="files-bar-label">Arquivos na lista:</span>`;
+        loadedFiles.forEach((f, idx) => {
+            html += `
+                <span class="file-chip">
+                    <span>📄 ${escapeHtml(f.name)}</span>
+                    <span class="chip-meta">(${f.rows.length} lin.)</span>
+                    <button type="button" class="file-chip-remove" data-remove-idx="${idx}" title="Remover apenas este arquivo">×</button>
+                </span>
+            `;
+        });
+        loadedFilesBar.innerHTML = html;
+
+        // Eventos para remover arquivos individuais
+        loadedFilesBar.querySelectorAll('.file-chip-remove').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const idx = Number(btn.dataset.removeIdx);
+                loadedFiles.splice(idx, 1);
+                if (loadedFiles.length === 0) {
+                    clearAllData();
+                } else {
+                    renderLoadedFilesBar();
+                    populateSelectors();
+                }
+            });
+        });
+    }
+
     function clearAllData() {
-        rawRows = [];
-        isStructuredTags = false;
-        detectedTopMaterial = '';
+        loadedFiles = [];
+        loteInputManuallyEdited = false;
+        medInputManuallyEdited = false;
         fileInput.value = '';
 
-        uploadTitle.textContent = 'Clique aqui ou arraste o arquivo SAP (.XLS, .XML, .HTML) ou planilha';
-        uploadSubtitle.textContent = 'Lê automaticamente os arquivos UTF-16/TSV do SAP, extraindo Tipo de Depósito e Posições inteiras em A4';
+        renderLoadedFilesBar();
 
         headerRowInput.value = '1';
         tipoDepSelect.innerHTML = '<option value="">Carregue um arquivo...</option>';
@@ -1006,13 +1131,12 @@
         loteColSelect.disabled = true;
         loteValueInput.value = '';
 
-        btnClearData.disabled = true;
         btnPrint.disabled = true;
-        fileInfoToast.textContent = 'Dados limpos. Carregue o próximo arquivo.';
+        fileInfoToast.textContent = 'Dados limpos. Carregue os próximos arquivos.';
 
         pagesContainer.innerHTML = `
             <div class="a4-page-empty">
-                Carregue seu arquivo SAP (.XLS, .XML, .HTML) ou planilha acima para gerar a lista com Tipo de Depósito e Posição.
+                Carregue um ou mais arquivos SAP (.XLS, .XML, .HTML) acima para gerar a lista unificada com Tipo de Depósito e Posição.
             </div>
         `;
         syncControlsUI();
@@ -1263,29 +1387,41 @@
         return [];
     }
 
-    function extractFirstValueFromCol(colIdx, startRow) {
-        if (colIdx < 0 || !rawRows) return '';
-        for (let r = startRow; r < rawRows.length; r++) {
-            const row = rawRows[r] || [];
-            if (row[0] === '*') continue;
-            const val = String(row[colIdx] || '').trim();
-            if (val !== '' && !val.startsWith('---') && !val.startsWith('***')) {
-                return val;
+    // Coleta todos os valores únicos de uma coluna ao longo de TODOS os arquivos carregados
+    function extractAllUniqueValuesFromCol(colIdx, overrideHeaderRowIdx) {
+        if (colIdx < 0 || loadedFiles.length === 0) return [];
+        const values = new Set();
+
+        loadedFiles.forEach(fileObj => {
+            const hIdx = overrideHeaderRowIdx >= 0 ? overrideHeaderRowIdx : fileObj.headerRowIdx;
+            const colHeaderLower = String((fileObj.rows[hIdx] || [])[colIdx] || '').trim().toLowerCase();
+            for (let r = hIdx + 1; r < fileObj.rows.length; r++) {
+                const row = fileObj.rows[r] || [];
+                if (row.some(cell => String(cell || '').trim() === '*')) continue;
+                const val = String(row[colIdx] || '').trim();
+                if (
+                    val !== '' &&
+                    val.toLowerCase() !== colHeaderLower &&
+                    !val.startsWith('---') &&
+                    !val.startsWith('***')
+                ) {
+                    values.add(val);
+                }
             }
-        }
-        return '';
+        });
+
+        return Array.from(values);
     }
 
     function populateSelectors() {
-        if (!rawRows || rawRows.length === 0) return;
+        if (loadedFiles.length === 0) return;
 
         const saved = loadConfig();
-        const headerRowIdx = Math.max(0, Math.min(rawRows.length - 1, (parseInt(headerRowInput.value, 10) || 1) - 1));
-        const headerRow = rawRows[headerRowIdx] || [];
-        const sampleRow = findFirstDataRow(rawRows, headerRowIdx);
-        const maxCols = rawRows.reduce((max, r) => Math.max(max, r.length), 0);
-
-        detectedTopMaterial = extractTopMaterialFromSapHeader(rawRows, headerRowIdx);
+        const baseFile = loadedFiles[0];
+        const headerRowIdx = Math.max(0, Math.min(baseFile.rows.length - 1, (parseInt(headerRowInput.value, 10) || 1) - 1));
+        const headerRow = baseFile.rows[headerRowIdx] || [];
+        const sampleRow = findFirstDataRow(baseFile.rows, headerRowIdx);
+        const maxCols = loadedFiles.reduce((maxF, f) => Math.max(maxF, f.rows.reduce((maxR, r) => Math.max(maxR, r.length), 0)), 0);
 
         tipoDepSelect.innerHTML = '';
         posSelect.innerHTML = '';
@@ -1312,8 +1448,8 @@
 
             if (!headerVal && !sampleVal) continue;
 
-            let label = isStructuredTags && headerVal ? `Campo <${headerVal}>` : `Coluna ${colLetter}`;
-            if (!isStructuredTags && headerVal) label += ` — ${headerVal}`;
+            let label = baseFile.isStructuredTags && headerVal ? `Campo <${headerVal}>` : `Coluna ${colLetter}`;
+            if (!baseFile.isStructuredTags && headerVal) label += ` — ${headerVal}`;
             if (sampleVal) label += ` (ex: ${sampleVal})`;
 
             [tipoDepSelect, posSelect, medColSelect, loteColSelect].forEach(sel => {
@@ -1359,23 +1495,32 @@
         tipoDepSelect.value = matchedTipoIdx >= 0 ? String(matchedTipoIdx) : '0';
         posSelect.value = matchedPosIdx >= 0 ? String(matchedPosIdx) : (maxCols > 1 ? '1' : '0');
 
+        // Atualiza Medicamento consolidado de todos os arquivos
+        const topMaterials = [...new Set(loadedFiles.map(f => f.topMaterial).filter(Boolean))];
         if (matchedMedIdx >= 0) {
             medColSelect.value = String(matchedMedIdx);
-            medNameInput.value = extractFirstValueFromCol(matchedMedIdx, headerRowIdx + 1);
-        } else if (detectedTopMaterial) {
+            if (!medInputManuallyEdited) {
+                const meds = extractAllUniqueValuesFromCol(matchedMedIdx, headerRowIdx);
+                medNameInput.value = meds.join(' / ');
+            }
+        } else if (topMaterials.length > 0) {
             medColSelect.value = '__top__';
-            medNameInput.value = detectedTopMaterial;
+            if (!medInputManuallyEdited) {
+                medNameInput.value = topMaterials.join(' / ');
+            }
         } else {
             medColSelect.value = '__manual__';
-            medNameInput.value = '';
         }
 
+        // Atualiza Lotes consolidados de todos os arquivos
         if (matchedLoteIdx >= 0) {
             loteColSelect.value = String(matchedLoteIdx);
-            loteValueInput.value = extractFirstValueFromCol(matchedLoteIdx, headerRowIdx + 1);
+            if (!loteInputManuallyEdited) {
+                const lotes = extractAllUniqueValuesFromCol(matchedLoteIdx, headerRowIdx);
+                loteValueInput.value = lotes.join(', ');
+            }
         } else {
             loteColSelect.value = '__manual__';
-            loteValueInput.value = '';
         }
 
         renderAuditPages();
@@ -1387,7 +1532,7 @@
         return div.innerHTML;
     }
 
-    function buildTableHTML(items, startIndex, showObs) {
+    function buildTableHTML(items, startIndex, showObs, showLote) {
         let html = `
             <table class="audit-table">
                 <thead>
@@ -1395,8 +1540,9 @@
                         <th class="col-idx">#</th>
                         <th class="col-tipodep">Tp. Dep</th>
                         <th>Posição</th>
+                        ${showLote ? '<th class="col-lote">Lote</th>' : ''}
                         <th class="col-check">OK</th>
-                        ${showObs ? '<th class="col-obs">Observação</th>' : ''}
+                        ${showObs ? '<th class="col-obs">Obs.</th>' : ''}
                     </tr>
                 </thead>
                 <tbody>
@@ -1408,6 +1554,7 @@
                     <td class="col-idx">${startIndex + idx}</td>
                     <td class="col-tipodep">${escapeHtml(item.tipoDep)}</td>
                     <td class="col-address">${escapeHtml(item.pos)}</td>
+                    ${showLote ? `<td class="col-lote">${escapeHtml(item.lote)}</td>` : ''}
                     <td class="col-check"><span class="check-box-print"></span></td>
                     ${showObs ? '<td class="col-obs"></td>' : ''}
                 </tr>
@@ -1422,45 +1569,68 @@
         syncControlsUI();
         saveConfig();
 
-        if (!rawRows || rawRows.length === 0 || posSelect.value === '') {
+        if (loadedFiles.length === 0 || posSelect.value === '') {
             btnPrint.disabled = true;
             return;
         }
 
         const tipoColIdx = Number(tipoDepSelect.value);
         const posColIdx = Number(posSelect.value);
-        const headerRowIdx = Math.max(0, (parseInt(headerRowInput.value, 10) || 1) - 1);
-        const startRow = headerRowIdx + 1;
-        const posHeaderLower = String((rawRows[headerRowIdx] || [])[posColIdx] || '').trim().toLowerCase();
+        const hasLoteCol = loteColSelect.value !== '__manual__' && loteColSelect.value !== '';
+        const loteColIdx = hasLoteCol ? Number(loteColSelect.value) : -1;
+
+        const manualHeaderIdx = Math.max(0, (parseInt(headerRowInput.value, 10) || 1) - 1);
+        const isProduct = appState.mode === 'product';
 
         let records = [];
+        const allFoundLotes = new Set();
 
-        for (let r = startRow; r < rawRows.length; r++) {
-            const row = rawRows[r];
-            if (!row) continue;
+        // Consolida registros de TODOS os arquivos carregados
+        loadedFiles.forEach(fileObj => {
+            const hIdx = manualHeaderIdx;
+            const startRow = hIdx + 1;
+            const posHeaderLower = String((fileObj.rows[hIdx] || [])[posColIdx] || '').trim().toLowerCase();
 
-            if (row.some(cell => String(cell || '').trim() === '*')) continue;
+            for (let r = startRow; r < fileObj.rows.length; r++) {
+                const row = fileObj.rows[r];
+                if (!row) continue;
 
-            const posVal = row[posColIdx] !== undefined && row[posColIdx] !== null ? String(row[posColIdx]).trim() : '';
-            const tipoVal = row[tipoColIdx] !== undefined && row[tipoColIdx] !== null ? String(row[tipoColIdx]).trim() : '';
+                if (row.some(cell => String(cell || '').trim() === '*')) continue;
 
-            if (
-                posVal !== '' &&
-                posVal.toLowerCase() !== posHeaderLower &&
-                !posVal.startsWith('---') &&
-                !posVal.startsWith('***')
-            ) {
-                records.push({
-                    tipoDep: tipoVal,
-                    pos: posVal
-                });
+                const posVal = row[posColIdx] !== undefined && row[posColIdx] !== null ? String(row[posColIdx]).trim() : '';
+                const tipoVal = row[tipoColIdx] !== undefined && row[tipoColIdx] !== null ? String(row[tipoColIdx]).trim() : '';
+                const loteVal = (hasLoteCol && row[loteColIdx] !== undefined && row[loteColIdx] !== null)
+                    ? String(row[loteColIdx]).trim()
+                    : '';
+
+                if (
+                    posVal !== '' &&
+                    posVal.toLowerCase() !== posHeaderLower &&
+                    !posVal.startsWith('---') &&
+                    !posVal.startsWith('***')
+                ) {
+                    if (loteVal) allFoundLotes.add(loteVal);
+                    records.push({
+                        tipoDep: tipoVal,
+                        pos: posVal,
+                        lote: loteVal
+                    });
+                }
             }
+        });
+
+        // Atualiza automaticamente a caixa de Lotes Consolidados se não editada manualmente
+        if (hasLoteCol && !loteInputManuallyEdited && allFoundLotes.size > 0) {
+            loteValueInput.value = Array.from(allFoundLotes).join(', ');
         }
 
         if (appState.unique) {
             const seen = new Set();
             records = records.filter(item => {
-                const key = `${item.tipoDep}||${item.pos}`;
+                // No modo Produto, diferencia pela combinação TipoDep + Posição + Lote (para mostrar se a mesma posição tem 2 lotes)
+                const key = isProduct
+                    ? `${item.tipoDep}||${item.pos}||${item.lote}`
+                    : `${item.tipoDep}||${item.pos}`;
                 if (seen.has(key)) return false;
                 seen.add(key);
                 return true;
@@ -1471,7 +1641,9 @@
             records.sort((a, b) => {
                 const tCmp = a.tipoDep.localeCompare(b.tipoDep, 'pt-BR', { numeric: true, sensitivity: 'base' });
                 if (tCmp !== 0) return tCmp;
-                return a.pos.localeCompare(b.pos, 'pt-BR', { numeric: true, sensitivity: 'base' });
+                const pCmp = a.pos.localeCompare(b.pos, 'pt-BR', { numeric: true, sensitivity: 'base' });
+                if (pCmp !== 0) return pCmp;
+                return a.lote.localeCompare(b.lote, 'pt-BR', { numeric: true, sensitivity: 'base' });
             });
         }
 
@@ -1484,7 +1656,7 @@
         btnPrint.disabled = false;
         const showObs = appState.showObs;
         const twoCols = appState.twoCols;
-        const isProduct = appState.mode === 'product';
+        const showLoteInTable = isProduct && appState.showLoteCol;
 
         // Capacidade calibrada para enquadrar 100% em uma folha A4 retrato
         const rowsPerColumn = isProduct ? 38 : 42;
@@ -1506,6 +1678,7 @@
 
         const medText = escapeHtml(medNameInput.value.trim()) || '________________________________________';
         const loteText = escapeHtml(loteValueInput.value.trim()) || '____________________';
+        const loteBannerLabel = allFoundLotes.size > 1 ? 'LOTES:' : 'LOTE:';
 
         let pagesHtml = '';
 
@@ -1522,14 +1695,14 @@
                 const rightItems = pageItems.slice(mid);
                 tablesHtml = `
                     <div class="tables-wrapper two-columns">
-                        <div class="table-col">${buildTableHTML(leftItems, pageStart + 1, showObs)}</div>
-                        <div class="table-col">${buildTableHTML(rightItems, pageStart + mid + 1, showObs)}</div>
+                        <div class="table-col">${buildTableHTML(leftItems, pageStart + 1, showObs, showLoteInTable)}</div>
+                        <div class="table-col">${buildTableHTML(rightItems, pageStart + mid + 1, showObs, showLoteInTable)}</div>
                     </div>
                 `;
             } else {
                 tablesHtml = `
                     <div class="tables-wrapper">
-                        ${buildTableHTML(pageItems, pageStart + 1, showObs)}
+                        ${buildTableHTML(pageItems, pageStart + 1, showObs, showLoteInTable)}
                     </div>
                 `;
             }
@@ -1557,7 +1730,7 @@
                             ${isProduct ? `
                                 <div class="product-banner">
                                     <div class="product-banner-item"><strong>MEDICAMENTO:</strong> ${medText}</div>
-                                    <div class="product-banner-item"><strong>LOTE:</strong> ${loteText}</div>
+                                    <div class="product-banner-item"><strong>${loteBannerLabel}</strong> ${loteText}</div>
                                 </div>
                             ` : ''}
                         </div>
@@ -1576,61 +1749,93 @@
         pagesContainer.innerHTML = pagesHtml;
     }
 
-    function handleFile(file) {
-        if (!file) return;
-        uploadTitle.textContent = `📄 Arquivo carregado: ${file.name}`;
-        uploadSubtitle.textContent = 'Clique ou arraste outro arquivo para substituir, ou clique em "Limpar Dados" abaixo';
+    function readSingleFileAsync(file) {
+        return new Promise((resolve, reject) => {
+            const fileNameLower = file.name.toLowerCase();
+            const reader = new FileReader();
 
-        const fileNameLower = file.name.toLowerCase();
-        const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const buffer = e.target.result;
+                    const decodedText = decodeFileBuffer(buffer);
+                    let rows = [];
+                    let isStructured = false;
 
-        reader.onload = function(e) {
-            try {
-                const buffer = e.target.result;
-                const decodedText = decodeFileBuffer(buffer);
+                    if (fileNameLower.endsWith('.html') || fileNameLower.endsWith('.htm')) {
+                        const htmlRows = parseHtmlTablesToRows(decodedText);
+                        if (!htmlRows) throw new Error(`Nenhuma tabela encontrada em ${file.name}`);
+                        rows = htmlRows;
+                    } else if (fileNameLower.endsWith('.xml') || file.type === 'text/xml' || file.type === 'application/xml') {
+                        const parsed = parseXmlUniversal(decodedText);
+                        rows = parsed.rows;
+                        isStructured = parsed.structured;
+                    } else if (/<table[\s>]/i.test(decodedText.slice(0, 3000)) && /<tr[\s>]/i.test(decodedText.slice(0, 3000))) {
+                        rows = parseHtmlTablesToRows(decodedText);
+                    } else if (decodedText.includes('\t')) {
+                        rows = parseDelimitedTextToRows(decodedText);
+                    } else {
+                        const data = new Uint8Array(buffer);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+                    }
 
-                if (fileNameLower.endsWith('.html') || fileNameLower.endsWith('.htm')) {
-                    const htmlRows = parseHtmlTablesToRows(decodedText);
-                    if (!htmlRows) throw new Error('Nenhuma tabela encontrada no arquivo HTML.');
-                    rawRows = htmlRows;
-                    isStructuredTags = false;
-                } else if (fileNameLower.endsWith('.xml') || file.type === 'text/xml' || file.type === 'application/xml') {
-                    const parsed = parseXmlUniversal(decodedText);
-                    rawRows = parsed.rows;
-                    isStructuredTags = parsed.structured;
-                } else if (/<table[\s>]/i.test(decodedText.slice(0, 3000)) && /<tr[\s>]/i.test(decodedText.slice(0, 3000))) {
-                    rawRows = parseHtmlTablesToRows(decodedText);
-                    isStructuredTags = false;
-                } else if (decodedText.includes('\t')) {
-                    rawRows = parseDelimitedTextToRows(decodedText);
-                    isStructuredTags = false;
-                } else {
-                    const data = new Uint8Array(buffer);
-                    const workbook = XLSX.read(data, { type: 'array' });
-                    const firstSheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[firstSheetName];
-                    rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
-                    isStructuredTags = false;
+                    const detectedHeaderIdx = isStructured ? 0 : detectHeaderRowIndex(rows);
+                    const topMaterial = extractTopMaterialFromSapHeader(rows, detectedHeaderIdx);
+
+                    resolve({
+                        id: `${file.name}_${file.size}_${Date.now()}_${Math.random()}`,
+                        name: file.name,
+                        rows,
+                        isStructuredTags: isStructured,
+                        headerRowIdx: detectedHeaderIdx,
+                        topMaterial
+                    });
+                } catch (err) {
+                    reject(err);
                 }
+            };
 
-                btnClearData.disabled = false;
-                const detectedHeaderIdx = isStructuredTags ? 0 : detectHeaderRowIndex(rawRows);
-                headerRowInput.value = detectedHeaderIdx + 1;
-                fileInfoToast.textContent = `Lido com sucesso (${rawRows.length} linhas — cabeçalho na linha ${detectedHeaderIdx + 1}).`;
-                populateSelectors();
-            } catch (err) {
-                alert('Não foi possível ler o arquivo: ' + err.message);
-                console.error(err);
-            }
-        };
-
-        reader.readAsArrayBuffer(file);
+            reader.onerror = () => reject(new Error(`Falha ao ler o arquivo ${file.name}`));
+            reader.readAsArrayBuffer(file);
+        });
     }
 
-    // Eventos de Upload
+    async function handleFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+
+        const filesArray = Array.from(fileList);
+        let addedCount = 0;
+
+        for (const file of filesArray) {
+            try {
+                const parsedFile = await readSingleFileAsync(file);
+                // Evita duplicar exatamente o mesmo arquivo caso seja arrastado duas vezes seguidas
+                const alreadyExists = loadedFiles.some(f => f.name === parsedFile.name && f.rows.length === parsedFile.rows.length);
+                if (!alreadyExists) {
+                    loadedFiles.push(parsedFile);
+                    addedCount++;
+                }
+            } catch (err) {
+                alert('Erro ao ler arquivo: ' + err.message);
+                console.error(err);
+            }
+        }
+
+        if (loadedFiles.length > 0) {
+            headerRowInput.value = loadedFiles[0].headerRowIdx + 1;
+            const totalLines = loadedFiles.reduce((acc, f) => acc + f.rows.length, 0);
+            fileInfoToast.textContent = `${loadedFiles.length} ${loadedFiles.length === 1 ? 'arquivo ativo' : 'arquivos ativos'} (${totalLines} linhas lidas).`;
+            renderLoadedFilesBar();
+            populateSelectors();
+        }
+    }
+
+    // Eventos de Upload Múltiplo
     fileInput.addEventListener('change', (e) => {
         if (e.target.files && e.target.files.length > 0) {
-            handleFile(e.target.files[0]);
+            handleFiles(e.target.files);
             e.target.value = '';
         }
     });
@@ -1648,7 +1853,7 @@
         e.preventDefault();
         dropZone.classList.remove('dragover');
         if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            handleFile(e.dataTransfer.files[0]);
+            handleFiles(e.dataTransfer.files);
         }
     });
 
@@ -1665,7 +1870,7 @@
         renderAuditPages();
     });
 
-    // Toggle switches inferiores reativos (clica para ligar/desligar a qualquer momento)
+    // Toggle switches inferiores reativos
     toggleUnique.addEventListener('click', (e) => {
         e.preventDefault();
         appState.unique = !appState.unique;
@@ -1675,6 +1880,12 @@
     toggleSort.addEventListener('click', (e) => {
         e.preventDefault();
         appState.sort = !appState.sort;
+        renderAuditPages();
+    });
+
+    toggleShowLoteCol.addEventListener('click', (e) => {
+        e.preventDefault();
+        appState.showLoteCol = !appState.showLoteCol;
         renderAuditPages();
     });
 
@@ -1692,28 +1903,40 @@
 
     // Eventos de seleção de Medicamento e Lote
     medColSelect.addEventListener('change', () => {
+        medInputManuallyEdited = false;
         const headerRowIdx = Math.max(0, (parseInt(headerRowInput.value, 10) || 1) - 1);
         if (medColSelect.value === '__top__') {
-            medNameInput.value = detectedTopMaterial;
+            const topMaterials = [...new Set(loadedFiles.map(f => f.topMaterial).filter(Boolean))];
+            medNameInput.value = topMaterials.join(' / ');
         } else if (medColSelect.value !== '__manual__') {
-            medNameInput.value = extractFirstValueFromCol(Number(medColSelect.value), headerRowIdx + 1);
+            const meds = extractAllUniqueValuesFromCol(Number(medColSelect.value), headerRowIdx);
+            medNameInput.value = meds.join(' / ');
         }
         renderAuditPages();
     });
 
     loteColSelect.addEventListener('change', () => {
+        loteInputManuallyEdited = false;
         const headerRowIdx = Math.max(0, (parseInt(headerRowInput.value, 10) || 1) - 1);
         if (loteColSelect.value !== '__manual__') {
-            loteValueInput.value = extractFirstValueFromCol(Number(loteColSelect.value), headerRowIdx + 1);
+            const lotes = extractAllUniqueValuesFromCol(Number(loteColSelect.value), headerRowIdx);
+            loteValueInput.value = lotes.join(', ');
         }
         renderAuditPages();
     });
 
-    medNameInput.addEventListener('input', renderAuditPages);
-    loteValueInput.addEventListener('input', renderAuditPages);
+    medNameInput.addEventListener('input', () => {
+        medInputManuallyEdited = true;
+        renderAuditPages();
+    });
+
+    loteValueInput.addEventListener('input', () => {
+        loteInputManuallyEdited = true;
+        renderAuditPages();
+    });
 
     headerRowInput.addEventListener('change', () => {
-        if (rawRows.length > 0) populateSelectors();
+        if (loadedFiles.length > 0) populateSelectors();
     });
 
     auditorInput.addEventListener('input', renderAuditPages);
@@ -1748,11 +1971,12 @@
             mode: 'empty',
             unique: true,
             sort: true,
+            showLoteCol: true,
             showObs: true,
             twoCols: true
         };
         memoryStatus.textContent = 'Formato resetado!';
-        if (rawRows.length > 0) {
+        if (loadedFiles.length > 0) {
             populateSelectors();
         } else {
             syncControlsUI();
