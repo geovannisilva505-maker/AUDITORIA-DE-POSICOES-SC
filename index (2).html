@@ -1,0 +1,2011 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auditoria de Posições — SAP WM (A4 Frente e Verso / Multi-Lotes)</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-hover: #1d4ed8;
+            --bg-app: #f1f5f9;
+            --card-bg: #ffffff;
+            --border: #cbd5e1;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --success: #059669;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-app);
+            color: var(--text-main);
+            line-height: 1.45;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+
+        /* Painel de Controle (Oculto na impressão) */
+        .control-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 22px;
+            margin-bottom: 22px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .panel-header h1 {
+            font-size: 1.26rem;
+            color: var(--primary);
+        }
+
+        .badge-saved {
+            font-size: 0.78rem;
+            background: #dcfce7;
+            color: #166534;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-weight: 600;
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+
+        /* Área de Upload Múltiplo */
+        .upload-zone {
+            border: 2px dashed #94a3b8;
+            border-radius: 8px;
+            padding: 20px 16px;
+            text-align: center;
+            background: #f8fafc;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--primary);
+            background: #eff6ff;
+        }
+
+        .upload-zone p {
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 3px;
+        }
+
+        .upload-zone span {
+            font-size: 0.83rem;
+            color: var(--text-muted);
+        }
+
+        /* Lista de Arquivos Carregados (Chips) */
+        .loaded-files-bar {
+            display: none;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 10px 12px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            align-items: center;
+        }
+
+        .loaded-files-bar.visible {
+            display: flex;
+        }
+
+        .files-bar-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-right: 4px;
+        }
+
+        .file-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: #ffffff;
+            border: 1px solid #93c5fd;
+            color: var(--primary);
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+        }
+
+        .file-chip .chip-meta {
+            color: #475569;
+            font-weight: 500;
+            font-size: 0.76rem;
+        }
+
+        .file-chip-remove {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            font-size: 0.75rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            transition: background 0.15s;
+        }
+
+        .file-chip-remove:hover {
+            background: #fca5a5;
+        }
+
+        /* Seletor de Finalidade com barra deslizante bidirecional */
+        .mode-bar {
+            position: relative;
+            display: flex;
+            gap: 8px;
+            padding: 5px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            margin-bottom: 16px;
+            user-select: none;
+        }
+
+        .mode-slider {
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            width: calc(50% - 9px);
+            height: calc(100% - 10px);
+            background: #ffffff;
+            border: 1.5px solid var(--primary);
+            border-radius: 7px;
+            box-shadow: 0 2px 6px rgba(30, 58, 138, 0.14);
+            transform: translateX(0);
+            transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1);
+            z-index: 1;
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .mode-bar.is-product .mode-slider {
+            transform: translateX(calc(100% + 8px));
+        }
+
+        .mode-tab {
+            position: relative;
+            z-index: 2;
+            flex: 1 1 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            padding: 10px 14px;
+            border: none;
+            background: transparent;
+            border-radius: 7px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 0.92rem;
+            color: var(--text-muted);
+            transition: color 0.22s ease;
+        }
+
+        .mode-tab:hover {
+            color: var(--text-main);
+        }
+
+        .mode-tab.active {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        .mode-dot {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            border: 2px solid #94a3b8;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: border-color 0.22s ease, transform 0.22s ease;
+        }
+
+        .mode-tab.active .mode-dot {
+            border-color: var(--primary);
+            transform: scale(1.08);
+        }
+
+        .mode-tab.active .mode-dot::after {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--primary);
+        }
+
+        /* Caixa animada para Medicamento e Lote */
+        .product-fields-wrapper {
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            margin-bottom: 0;
+            pointer-events: none;
+            transition: max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease, margin-bottom 0.3s ease;
+        }
+
+        .product-fields-wrapper.visible {
+            max-height: 320px;
+            opacity: 1;
+            margin-bottom: 16px;
+            pointer-events: auto;
+        }
+
+        .product-fields-box {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 12px;
+            padding: 14px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+        }
+
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .form-group label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        select, input[type="text"], input[type="date"], input[type="number"] {
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.88rem;
+            background: #fff;
+            color: var(--text-main);
+            width: 100%;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(30, 58, 138, 0.15);
+        }
+
+        /* Caixas de Seleção Inferiores com Toggle Switch Animado */
+        .checkbox-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+            gap: 10px;
+            padding: 12px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 16px;
+        }
+
+        .toggle-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 9px 12px;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            user-select: none;
+            transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .toggle-card:hover {
+            border-color: #93c5fd;
+        }
+
+        .toggle-card.checked {
+            border-color: var(--primary);
+            background: #eff6ff;
+            color: var(--primary);
+            box-shadow: 0 1px 4px rgba(30, 58, 138, 0.08);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 36px;
+            height: 20px;
+            background: #cbd5e1;
+            border-radius: 999px;
+            flex-shrink: 0;
+            transition: background-color 0.24s ease;
+        }
+
+        .toggle-switch::after {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 16px;
+            height: 16px;
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+            transition: transform 0.24s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .toggle-card.checked .toggle-switch {
+            background: var(--primary);
+        }
+
+        .toggle-card.checked .toggle-switch::after {
+            transform: translateX(16px);
+        }
+
+        .actions-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: background 0.15s, opacity 0.15s, transform 0.1s;
+        }
+
+        .btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+
+        .btn-primary:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .btn-clear-data {
+            background: #fef2f2;
+            border: 1px solid #fca5a5;
+            color: #b91c1c;
+            font-size: 0.84rem;
+            padding: 8px 14px;
+        }
+
+        .btn-clear-data:hover:not(:disabled) {
+            background: #fee2e2;
+        }
+
+        .btn-clear-data:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-outline-danger {
+            background: transparent;
+            border: 1px solid #cbd5e1;
+            color: #475569;
+            font-size: 0.82rem;
+            padding: 8px 12px;
+        }
+
+        .btn-outline-danger:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .date-controls {
+            display: flex;
+            gap: 5px;
+        }
+
+        .btn-mini {
+            padding: 2px 7px;
+            font-size: 0.72rem;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        .btn-mini:hover {
+            background: #e2e8f0;
+            color: var(--text-main);
+        }
+
+        .status-toast {
+            font-size: 0.84rem;
+            color: var(--success);
+            font-weight: 600;
+        }
+
+        /* Folhas A4 (210mm x 297mm) Enquadradas para Impressão Frente e Verso */
+        .a4-preview-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .a4-page {
+            width: 210mm;
+            min-height: 297mm;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            padding: 10mm 11mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .a4-page-empty {
+            width: 100%;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 44px 20px;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        .page-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sheet-header {
+            border-bottom: 2px solid #000;
+            padding-bottom: 8px;
+            margin-bottom: 9px;
+        }
+
+        .sheet-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 8px;
+            gap: 10px;
+        }
+
+        .sheet-title {
+            font-size: 13pt;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            color: #000;
+        }
+
+        .sheet-meta-count {
+            font-size: 9.5pt;
+            font-weight: 700;
+            color: #000;
+            white-space: nowrap;
+        }
+
+        .auditor-fields {
+            display: grid;
+            grid-template-columns: 2.2fr 1fr;
+            gap: 20px;
+            font-size: 9.5pt;
+        }
+
+        .field-line {
+            display: flex;
+            align-items: flex-end;
+            gap: 6px;
+        }
+
+        .field-label {
+            font-weight: 700;
+            white-space: nowrap;
+            color: #000;
+        }
+
+        .field-value {
+            flex: 1;
+            border-bottom: 1.3px solid #000;
+            min-height: 17px;
+            padding: 0 4px 1px 4px;
+            font-weight: 600;
+            color: #000;
+        }
+
+        .product-banner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 8px;
+            padding: 6px 10px;
+            border: 1.5px solid #000;
+            background: #f1f5f9;
+            border-radius: 3px;
+            font-size: 8.8pt;
+            color: #000;
+        }
+
+        .product-banner-item strong {
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        /* Tabelas de Posições sem quebra de linha */
+        .tables-wrapper {
+            width: 100%;
+        }
+
+        .tables-wrapper.two-columns {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            gap: 7mm;
+        }
+
+        .tables-wrapper.two-columns .table-col {
+            flex: 1 1 0;
+            width: calc(50% - 3.5mm);
+            min-width: 0;
+        }
+
+        table.audit-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: auto;
+        }
+
+        table.audit-table th {
+            background-color: #e2e8f0;
+            color: #000;
+            font-weight: 800;
+            text-align: left;
+            padding: 4px 4px;
+            border: 1.2px solid #000;
+            text-transform: uppercase;
+            font-size: 7.2pt;
+            white-space: nowrap;
+        }
+
+        table.audit-table td {
+            padding: 3.5px 4px;
+            border: 1px solid #334155;
+            color: #000;
+            vertical-align: middle;
+            font-size: 8.2pt;
+            line-height: 1.15;
+        }
+
+        table.audit-table tr:nth-child(even) td {
+            background-color: #f8fafc;
+        }
+
+        .col-idx {
+            width: 22px;
+            text-align: center !important;
+            color: #475569 !important;
+            font-size: 7.2pt !important;
+            white-space: nowrap;
+        }
+
+        .col-tipodep {
+            width: 40px;
+            text-align: center !important;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .col-address {
+            font-family: "Consolas", "Courier New", monospace;
+            font-weight: 700;
+            font-size: 8.6pt !important;
+            letter-spacing: 0.15px;
+            white-space: nowrap !important;
+            word-break: keep-all !important;
+        }
+
+        .col-lote {
+            font-family: "Consolas", "Courier New", monospace;
+            font-weight: 700;
+            font-size: 8pt !important;
+            text-align: center !important;
+            white-space: nowrap !important;
+        }
+
+        .col-check {
+            width: 24px;
+            text-align: center !important;
+            white-space: nowrap;
+        }
+
+        .check-box-print {
+            display: inline-block;
+            width: 11px;
+            height: 11px;
+            border: 1.3px solid #000;
+            border-radius: 1.5px;
+            vertical-align: middle;
+        }
+
+        .col-obs {
+            width: auto;
+            min-width: 36px;
+        }
+
+        .sheet-footer {
+            margin-top: 6px;
+            padding-top: 4px;
+            border-top: 1px solid #94a3b8;
+            display: flex;
+            justify-content: space-between;
+            font-size: 7.5pt;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        @media (max-width: 640px) {
+            .mode-bar {
+                flex-direction: column;
+            }
+            .mode-slider {
+                display: none;
+            }
+            .mode-tab.active {
+                background: #ffffff;
+                border: 1.5px solid var(--primary);
+            }
+        }
+
+        /* Impressão A4 Frente e Verso */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 8mm 9mm;
+            }
+
+            html, body {
+                width: 210mm;
+                background: #fff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            .container {
+                max-width: 100% !important;
+                width: 100% !important;
+                margin: 0 !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .a4-preview-wrapper {
+                display: block !important;
+                gap: 0 !important;
+            }
+
+            .a4-page {
+                width: 100% !important;
+                min-height: 277mm !important;
+                height: 277mm !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                page-break-after: always;
+                break-after: page;
+            }
+
+            .a4-page:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+
+            table.audit-table th, .product-banner {
+                background-color: #e2e8f0 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            table.audit-table tr:nth-child(even) td {
+                background-color: #f8fafc !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Painel de Configuração (Não sai na impressão) -->
+    <div class="control-panel no-print">
+        <div class="panel-header">
+            <h1>📋 Auditoria de Posições — SAP WM (A4 Frente e Verso / Multi-Lotes)</h1>
+            <span class="badge-saved" id="memoryStatus">✓ Formato salvo automaticamente</span>
+        </div>
+
+        <div class="upload-zone" id="dropZone" role="button" tabindex="0">
+            <input type="file" id="fileInput" multiple style="display: none;">
+            <p id="uploadTitle">Clique aqui ou arraste um ou vários arquivos SAP (.XLS, .XML, .HTML, .CSV)</p>
+            <span id="uploadSubtitle">Segure Ctrl ou Shift para selecionar vários arquivos de uma vez, ou clique novamente para adicionar mais lotes</span>
+        </div>
+
+        <!-- Barra com os arquivos carregados -->
+        <div class="loaded-files-bar" id="loadedFilesBar"></div>
+
+        <!-- Seletor de Finalidade com barra deslizante bidirecional -->
+        <div class="mode-bar" id="modeBar">
+            <div class="mode-slider" id="modeSlider"></div>
+            <button type="button" class="mode-tab active" id="tabEmpty" data-mode="empty">
+                <span class="mode-dot"></span>
+                <span>📦 Bater Posições Vazias</span>
+            </button>
+            <button type="button" class="mode-tab" id="tabProduct" data-mode="product">
+                <span class="mode-dot"></span>
+                <span>💊 Contagem de Produto Específico (Multi-Lotes)</span>
+            </button>
+        </div>
+
+        <!-- Caixa animada para Medicamento e Lote -->
+        <div class="product-fields-wrapper" id="productFieldsWrapper">
+            <div class="product-fields-box">
+                <div class="form-group">
+                    <label for="medColSelect">Coluna do Medicamento no Arquivo</label>
+                    <select id="medColSelect" disabled>
+                        <option value="__top__">Cabeçalho do Relatório SAP (Topo)</option>
+                        <option value="__manual__">Digitar manualmente...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="medNameInput">Nome do Medicamento (Auto ou Manual)</label>
+                    <input type="text" id="medNameInput" placeholder="Ex: VACHPV NONAV SUSP 1SER 0,5ML MSD">
+                </div>
+                <div class="form-group">
+                    <label for="loteColSelect">Coluna do Lote nos Arquivos</label>
+                    <select id="loteColSelect" disabled>
+                        <option value="__manual__">Digitar manualmente...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="loteValueInput">Lotes Consolidados (Auto ou Manual)</label>
+                    <input type="text" id="loteValueInput" placeholder="Ex: A010724, B020815">
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-grid">
+            <div class="form-group">
+                <label for="headerRowInput">Linha do Cabeçalho</label>
+                <input type="number" id="headerRowInput" min="1" max="100" value="1">
+            </div>
+
+            <div class="form-group">
+                <label for="tipoDepSelect">Coluna Tipo de Depósito</label>
+                <select id="tipoDepSelect" disabled>
+                    <option value="">Carregue um arquivo...</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="posSelect">Coluna Posição / Endereço</label>
+                <select id="posSelect" disabled>
+                    <option value="">Carregue um arquivo...</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="auditorInput">Nome do Auditor (vazio = caneta)</label>
+                <input type="text" id="auditorInput" placeholder="Deixe em branco p/ caneta">
+            </div>
+
+            <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <label for="dateInput">Data (vazio = caneta)</label>
+                    <div class="date-controls">
+                        <button type="button" class="btn-mini" id="btnToday">Hoje</button>
+                        <button type="button" class="btn-mini" id="btnClearDate">Limpar</button>
+                    </div>
+                </div>
+                <input type="date" id="dateInput">
+            </div>
+        </div>
+
+        <!-- Caixas de seleção inferiores em formato Toggle Switch animado -->
+        <div class="checkbox-row">
+            <button type="button" class="toggle-card checked" id="toggleUnique" role="switch" aria-checked="true">
+                <span>Remover posições duplicadas</span>
+                <span class="toggle-switch"></span>
+            </button>
+            <button type="button" class="toggle-card checked" id="toggleSort" role="switch" aria-checked="true">
+                <span>Ordenar (Tipo Dep. + Posição)</span>
+                <span class="toggle-switch"></span>
+            </button>
+            <button type="button" class="toggle-card checked" id="toggleShowLoteCol" role="switch" aria-checked="true">
+                <span>Coluna "Lote" na lista (Produto)</span>
+                <span class="toggle-switch"></span>
+            </button>
+            <button type="button" class="toggle-card checked" id="toggleShowObs" role="switch" aria-checked="true">
+                <span>Incluir coluna "Observação"</span>
+                <span class="toggle-switch"></span>
+            </button>
+            <button type="button" class="toggle-card checked" id="toggleTwoCols" role="switch" aria-checked="true">
+                <span>Layout em 2 colunas (A4)</span>
+                <span class="toggle-switch"></span>
+            </button>
+        </div>
+
+        <div class="actions-bar">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-clear-data" id="btnClearData" disabled>
+                    🗑️ Limpar Dados / Novos Arquivos
+                </button>
+                <button type="button" class="btn btn-outline-danger" id="btnResetMemory">
+                    Resetar Formato Salvo
+                </button>
+                <span class="status-toast" id="fileInfoToast"></span>
+            </div>
+
+            <button type="button" class="btn btn-primary" id="btnPrint" disabled>
+                🖨️ Imprimir A4 (Frente e Verso)
+            </button>
+        </div>
+    </div>
+
+    <!-- Área de Folhas A4 Enquadradas -->
+    <div id="pagesContainer" class="a4-preview-wrapper">
+        <div class="a4-page-empty">
+            Carregue um ou mais arquivos SAP (.XLS, .XML, .HTML) acima para gerar a lista unificada com Tipo de Depósito e Posição.
+        </div>
+    </div>
+</div>
+
+<script>
+    const STORAGE_KEY = 'auditoria_posicoes_wm_v16_multifiles';
+
+    // Estado central reativo
+    let appState = {
+        mode: 'empty',
+        unique: true,
+        sort: true,
+        showLoteCol: true,
+        showObs: true,
+        twoCols: true
+    };
+
+    // Lista de arquivos carregados: [{ id, name, rows, isStructuredTags, headerRowIdx, topMaterial }]
+    let loadedFiles = [];
+    let loteInputManuallyEdited = false;
+    let medInputManuallyEdited = false;
+
+    // Elementos DOM
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const uploadTitle = document.getElementById('uploadTitle');
+    const uploadSubtitle = document.getElementById('uploadSubtitle');
+    const loadedFilesBar = document.getElementById('loadedFilesBar');
+
+    const modeBar = document.getElementById('modeBar');
+    const tabEmpty = document.getElementById('tabEmpty');
+    const tabProduct = document.getElementById('tabProduct');
+    const productFieldsWrapper = document.getElementById('productFieldsWrapper');
+
+    const medColSelect = document.getElementById('medColSelect');
+    const medNameInput = document.getElementById('medNameInput');
+    const loteColSelect = document.getElementById('loteColSelect');
+    const loteValueInput = document.getElementById('loteValueInput');
+
+    const headerRowInput = document.getElementById('headerRowInput');
+    const tipoDepSelect = document.getElementById('tipoDepSelect');
+    const posSelect = document.getElementById('posSelect');
+    const auditorInput = document.getElementById('auditorInput');
+    const dateInput = document.getElementById('dateInput');
+    const btnToday = document.getElementById('btnToday');
+    const btnClearDate = document.getElementById('btnClearDate');
+
+    const toggleUnique = document.getElementById('toggleUnique');
+    const toggleSort = document.getElementById('toggleSort');
+    const toggleShowLoteCol = document.getElementById('toggleShowLoteCol');
+    const toggleShowObs = document.getElementById('toggleShowObs');
+    const toggleTwoCols = document.getElementById('toggleTwoCols');
+
+    const btnClearData = document.getElementById('btnClearData');
+    const btnPrint = document.getElementById('btnPrint');
+    const btnResetMemory = document.getElementById('btnResetMemory');
+    const memoryStatus = document.getElementById('memoryStatus');
+    const fileInfoToast = document.getElementById('fileInfoToast');
+    const pagesContainer = document.getElementById('pagesContainer');
+
+    function loadConfig() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            if (saved && typeof saved === 'object') {
+                if (typeof saved.unique === 'boolean') appState.unique = saved.unique;
+                if (typeof saved.sort === 'boolean') appState.sort = saved.sort;
+                if (typeof saved.showLoteCol === 'boolean') appState.showLoteCol = saved.showLoteCol;
+                if (typeof saved.showObs === 'boolean') appState.showObs = saved.showObs;
+                if (typeof saved.twoCols === 'boolean') appState.twoCols = saved.twoCols;
+                if (saved.mode === 'empty' || saved.mode === 'product') {
+                    appState.mode = saved.mode;
+                }
+                return saved;
+            }
+        } catch (e) {
+            console.warn('Erro ao ler localStorage:', e);
+        }
+        return {};
+    }
+
+    function saveConfig() {
+        try {
+            const currentSaved = loadConfig();
+            const selTipo = tipoDepSelect.options[tipoDepSelect.selectedIndex];
+            const selPos = posSelect.options[posSelect.selectedIndex];
+            const selMed = medColSelect.options[medColSelect.selectedIndex];
+            const selLote = loteColSelect.options[loteColSelect.selectedIndex];
+
+            const config = {
+                mode: appState.mode,
+                unique: appState.unique,
+                sort: appState.sort,
+                showLoteCol: appState.showLoteCol,
+                showObs: appState.showObs,
+                twoCols: appState.twoCols,
+                savedTipoIdx: tipoDepSelect.value !== '' ? tipoDepSelect.value : currentSaved.savedTipoIdx,
+                savedTipoName: (selTipo && tipoDepSelect.value !== '') ? selTipo.dataset.headerName : currentSaved.savedTipoName,
+                savedPosIdx: posSelect.value !== '' ? posSelect.value : currentSaved.savedPosIdx,
+                savedPosName: (selPos && posSelect.value !== '') ? selPos.dataset.headerName : currentSaved.savedPosName,
+                savedMedName: (selMed && medColSelect.value !== '') ? selMed.dataset.headerName : currentSaved.savedMedName,
+                savedLoteName: (selLote && loteColSelect.value !== '') ? selLote.dataset.headerName : currentSaved.savedLoteName
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+            memoryStatus.textContent = '✓ Formato salvo automaticamente';
+        } catch (e) {
+            console.warn('Erro ao salvar no localStorage:', e);
+        }
+    }
+
+    function syncControlsUI() {
+        const isProduct = appState.mode === 'product';
+        if (isProduct) {
+            modeBar.classList.add('is-product');
+            tabProduct.classList.add('active');
+            tabEmpty.classList.remove('active');
+            productFieldsWrapper.classList.add('visible');
+        } else {
+            modeBar.classList.remove('is-product');
+            tabEmpty.classList.add('active');
+            tabProduct.classList.remove('active');
+            productFieldsWrapper.classList.remove('visible');
+        }
+
+        toggleUnique.classList.toggle('checked', appState.unique);
+        toggleUnique.setAttribute('aria-checked', String(appState.unique));
+
+        toggleSort.classList.toggle('checked', appState.sort);
+        toggleSort.setAttribute('aria-checked', String(appState.sort));
+
+        toggleShowLoteCol.classList.toggle('checked', appState.showLoteCol);
+        toggleShowLoteCol.setAttribute('aria-checked', String(appState.showLoteCol));
+
+        toggleShowObs.classList.toggle('checked', appState.showObs);
+        toggleShowObs.setAttribute('aria-checked', String(appState.showObs));
+
+        toggleTwoCols.classList.toggle('checked', appState.twoCols);
+        toggleTwoCols.setAttribute('aria-checked', String(appState.twoCols));
+    }
+
+    function renderLoadedFilesBar() {
+        if (loadedFiles.length === 0) {
+            loadedFilesBar.classList.remove('visible');
+            loadedFilesBar.innerHTML = '';
+            uploadTitle.textContent = 'Clique aqui ou arraste um ou vários arquivos SAP (.XLS, .XML, .HTML, .CSV)';
+            uploadSubtitle.textContent = 'Selecione vários arquivos de uma vez (ou adicione mais) para juntar diferentes lotes do mesmo produto na mesma folha';
+            btnClearData.disabled = true;
+            return;
+        }
+
+        btnClearData.disabled = false;
+        uploadTitle.textContent = `📂 ${loadedFiles.length} ${loadedFiles.length === 1 ? 'arquivo carregado' : 'arquivos carregados'} — Clique ou arraste para adicionar mais arquivos`;
+        uploadSubtitle.textContent = 'Todos os arquivos abaixo serão somados na mesma folha de auditoria';
+
+        loadedFilesBar.classList.add('visible');
+        let html = `<span class="files-bar-label">Arquivos na lista:</span>`;
+        loadedFiles.forEach((f, idx) => {
+            html += `
+                <span class="file-chip">
+                    <span>📄 ${escapeHtml(f.name)}</span>
+                    <span class="chip-meta">(${f.rows.length} lin.)</span>
+                    <button type="button" class="file-chip-remove" data-remove-idx="${idx}" title="Remover apenas este arquivo">×</button>
+                </span>
+            `;
+        });
+        loadedFilesBar.innerHTML = html;
+
+        // Eventos para remover arquivos individuais
+        loadedFilesBar.querySelectorAll('.file-chip-remove').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const idx = Number(btn.dataset.removeIdx);
+                loadedFiles.splice(idx, 1);
+                if (loadedFiles.length === 0) {
+                    clearAllData();
+                } else {
+                    renderLoadedFilesBar();
+                    populateSelectors();
+                }
+            });
+        });
+    }
+
+    function clearAllData() {
+        loadedFiles = [];
+        loteInputManuallyEdited = false;
+        medInputManuallyEdited = false;
+        fileInput.value = '';
+
+        renderLoadedFilesBar();
+
+        headerRowInput.value = '1';
+        tipoDepSelect.innerHTML = '<option value="">Carregue um arquivo...</option>';
+        tipoDepSelect.disabled = true;
+
+        posSelect.innerHTML = '<option value="">Carregue um arquivo...</option>';
+        posSelect.disabled = true;
+
+        medColSelect.innerHTML = `
+            <option value="__top__" data-header-name="__top__">Cabeçalho do Relatório SAP (Topo)</option>
+            <option value="__manual__" data-header-name="__manual__">Digitar manualmente...</option>
+        `;
+        medColSelect.disabled = true;
+        medNameInput.value = '';
+
+        loteColSelect.innerHTML = '<option value="__manual__" data-header-name="__manual__">Digitar manualmente...</option>';
+        loteColSelect.disabled = true;
+        loteValueInput.value = '';
+
+        btnPrint.disabled = true;
+        fileInfoToast.textContent = 'Dados limpos. Carregue os próximos arquivos.';
+
+        pagesContainer.innerHTML = `
+            <div class="a4-page-empty">
+                Carregue um ou mais arquivos SAP (.XLS, .XML, .HTML) acima para gerar a lista unificada com Tipo de Depósito e Posição.
+            </div>
+        `;
+        syncControlsUI();
+    }
+
+    function decodeFileBuffer(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        if (bytes.length >= 2) {
+            if (bytes[0] === 0xFF && bytes[1] === 0xFE) {
+                return new TextDecoder('utf-16le').decode(bytes);
+            }
+            if (bytes[0] === 0xFE && bytes[1] === 0xFF) {
+                return new TextDecoder('utf-16be').decode(bytes);
+            }
+        }
+
+        let nullOdd = 0;
+        const sampleLen = Math.min(bytes.length, 200);
+        for (let i = 1; i < sampleLen; i += 2) {
+            if (bytes[i] === 0x00) nullOdd++;
+        }
+        if (sampleLen > 10 && nullOdd > sampleLen * 0.35) {
+            return new TextDecoder('utf-16le').decode(bytes);
+        }
+
+        const headAscii = new TextDecoder('ascii').decode(bytes.slice(0, 400)).toLowerCase();
+        if (headAscii.includes('iso-8859-1') || headAscii.includes('windows-1252') || headAscii.includes('ansi')) {
+            return new TextDecoder('windows-1252').decode(bytes);
+        }
+        try {
+            return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        } catch (e) {
+            return new TextDecoder('windows-1252').decode(bytes);
+        }
+    }
+
+    function parseDelimitedTextToRows(text) {
+        const cleanText = text.replace(/^\uFEFF/, '');
+        const lines = cleanText.split(/\r?\n/);
+        const tabCount = (cleanText.slice(0, 3000).match(/\t/g) || []).length;
+        const semiCount = (cleanText.slice(0, 3000).match(/;/g) || []).length;
+        const delimiter = tabCount >= semiCount ? '\t' : ';';
+
+        return lines.map(line => line.split(delimiter).map(cell => cell.trim()));
+    }
+
+    function parseHtmlTablesToRows(htmlText) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlText, 'text/html');
+        const tables = Array.from(doc.querySelectorAll('table'));
+        if (tables.length === 0) return null;
+
+        let bestRows = [];
+        tables.forEach(table => {
+            const trs = Array.from(table.querySelectorAll('tr'));
+            const extracted = [];
+            trs.forEach(tr => {
+                const cells = Array.from(tr.querySelectorAll('th, td')).map(c => c.textContent.replace(/\s+/g, ' ').trim());
+                if (cells.some(v => v !== '')) {
+                    extracted.push(cells);
+                }
+            });
+            if (extracted.length > bestRows.length) {
+                bestRows = extracted;
+            }
+        });
+
+        return bestRows.length > 0 ? bestRows : null;
+    }
+
+    function parseXmlUniversal(xmlText) {
+        if (/<table[\s>]/i.test(xmlText) && /<tr[\s>]/i.test(xmlText)) {
+            const htmlRows = parseHtmlTablesToRows(xmlText);
+            if (htmlRows && htmlRows.length > 0) {
+                return { rows: htmlRows, structured: false };
+            }
+        }
+
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+
+        if (xmlDoc.getElementsByTagName('parsererror').length > 0) {
+            const sanitized = xmlText.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+            const retryDoc = parser.parseFromString(sanitized, 'text/xml');
+            if (retryDoc.getElementsByTagName('parsererror').length > 0) {
+                throw new Error('Estrutura XML inválida.');
+            }
+        }
+
+        const ssRows = Array.from(xmlDoc.getElementsByTagName('*')).filter(el => el.localName === 'Row');
+        if (ssRows.length > 0) {
+            const rows = [];
+            ssRows.forEach(rowEl => {
+                const rowArr = [];
+                let colCursor = 0;
+                const cells = Array.from(rowEl.children).filter(el => el.localName === 'Cell');
+                cells.forEach(cellEl => {
+                    const idxAttr = cellEl.getAttribute('ss:Index') || cellEl.getAttribute('Index');
+                    if (idxAttr) colCursor = parseInt(idxAttr, 10) - 1;
+                    const dataEl = Array.from(cellEl.getElementsByTagName('*')).find(el => el.localName === 'Data');
+                    const val = dataEl ? dataEl.textContent.trim() : cellEl.textContent.trim();
+                    rowArr[colCursor] = val;
+                    colCursor++;
+                });
+                if (rowArr.some(v => v !== undefined && v !== '')) {
+                    rows.push(rowArr);
+                }
+            });
+            if (rows.length > 0) {
+                return { rows, structured: false };
+            }
+        }
+
+        const root = xmlDoc.documentElement;
+        const allElements = Array.from(root.getElementsByTagName('*'));
+        const ignoreAttrs = new Set(['xmlns', 'xsi:type', 'ss:type', 'type', 'version', 'encoding']);
+
+        const candidateRecords = [];
+        allElements.forEach(el => {
+            const recordObj = {};
+            let fieldCount = 0;
+
+            if (el.attributes && el.attributes.length > 0) {
+                Array.from(el.attributes).forEach(attr => {
+                    const attrName = attr.localName || attr.name;
+                    const attrVal = attr.value.trim();
+                    if (attrVal !== '' && !ignoreAttrs.has(attr.name.toLowerCase()) && !attr.name.startsWith('xmlns')) {
+                        recordObj[attrName] = attrVal;
+                        fieldCount++;
+                    }
+                });
+            }
+
+            Array.from(el.children).forEach(child => {
+                if (child.children.length === 0) {
+                    const tagName = child.localName || child.nodeName;
+                    const tagVal = child.textContent.trim();
+                    if (tagVal !== '') {
+                        if (recordObj[tagName] !== undefined && recordObj[tagName] !== tagVal) {
+                            recordObj[tagName] = `${recordObj[tagName]} | ${tagVal}`;
+                        } else {
+                            recordObj[tagName] = tagVal;
+                            fieldCount++;
+                        }
+                    }
+                }
+            });
+
+            if (fieldCount > 0) {
+                candidateRecords.push({
+                    tagName: el.localName || el.nodeName,
+                    fields: recordObj,
+                    fieldCount
+                });
+            }
+        });
+
+        if (candidateRecords.length === 0) {
+            throw new Error('Nenhum dado encontrado nas tags ou atributos do XML.');
+        }
+
+        const groupByTag = {};
+        candidateRecords.forEach(rec => {
+            if (!groupByTag[rec.tagName]) groupByTag[rec.tagName] = [];
+            groupByTag[rec.tagName].push(rec.fields);
+        });
+
+        let bestGroup = [];
+        let bestScore = -1;
+        Object.keys(groupByTag).forEach(tag => {
+            const list = groupByTag[tag];
+            const avgFields = list.reduce((sum, obj) => sum + Object.keys(obj).length, 0) / list.length;
+            const score = list.length * avgFields;
+            if (score > bestScore) {
+                bestScore = score;
+                bestGroup = list;
+            }
+        });
+
+        const headers = [];
+        bestGroup.forEach(obj => {
+            Object.keys(obj).forEach(k => {
+                if (!headers.includes(k)) headers.push(k);
+            });
+        });
+
+        const rows = [headers];
+        bestGroup.forEach(obj => {
+            rows.push(headers.map(h => obj[h] !== undefined ? obj[h] : ''));
+        });
+
+        return { rows, structured: true };
+    }
+
+    function extractTopMaterialFromSapHeader(rows, headerRowIdx) {
+        const limit = Math.min(rows.length, Math.max(headerRowIdx, 10));
+        for (let r = 0; r < limit; r++) {
+            const row = rows[r] || [];
+            const nonEmpty = row.map(c => String(c || '').trim()).filter(c => c !== '');
+            if (nonEmpty.length >= 2 && nonEmpty[0].toLowerCase().startsWith('material')) {
+                if (nonEmpty.length >= 3) {
+                    return `${nonEmpty[1]} — ${nonEmpty.slice(2).join(' ')}`;
+                }
+                return nonEmpty[1];
+            }
+        }
+        return '';
+    }
+
+    function detectHeaderRowIndex(rows) {
+        if (!rows || rows.length === 0) return 0;
+        const limit = Math.min(rows.length, 35);
+        const headerKeywords = [
+            'posdep', 'lgpla', 'lgtyp', 'tp.', 'tp.dep', 'posicao', 'posição',
+            'endereco', 'endereço', 'lote', 'charg', 'estoque', 'material', 'cen.'
+        ];
+
+        let bestRowIdx = 0;
+        let bestScore = -1;
+
+        for (let r = 0; r < limit; r++) {
+            const row = rows[r] || [];
+            const nonEmptyCells = row.filter(c => String(c || '').trim() !== '');
+            if (nonEmptyCells.length < 3) continue;
+
+            let score = nonEmptyCells.length;
+            nonEmptyCells.forEach(cell => {
+                const txt = String(cell).toLowerCase();
+                if (headerKeywords.some(k => txt.includes(k))) {
+                    score += 12;
+                }
+            });
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestRowIdx = r;
+            }
+        }
+        return bestRowIdx;
+    }
+
+    function findFirstDataRow(rows, headerRowIdx) {
+        for (let r = headerRowIdx + 1; r < rows.length; r++) {
+            const row = rows[r] || [];
+            const nonEmpty = row.filter(c => String(c || '').trim() !== '');
+            if (nonEmpty.length >= 2) return row;
+        }
+        return [];
+    }
+
+    // Coleta todos os valores únicos de uma coluna ao longo de TODOS os arquivos carregados
+    function extractAllUniqueValuesFromCol(colIdx, overrideHeaderRowIdx) {
+        if (colIdx < 0 || loadedFiles.length === 0) return [];
+        const values = new Set();
+
+        loadedFiles.forEach(fileObj => {
+            const hIdx = overrideHeaderRowIdx >= 0 ? overrideHeaderRowIdx : fileObj.headerRowIdx;
+            const colHeaderLower = String((fileObj.rows[hIdx] || [])[colIdx] || '').trim().toLowerCase();
+            for (let r = hIdx + 1; r < fileObj.rows.length; r++) {
+                const row = fileObj.rows[r] || [];
+                if (row.some(cell => String(cell || '').trim() === '*')) continue;
+                const val = String(row[colIdx] || '').trim();
+                if (
+                    val !== '' &&
+                    val.toLowerCase() !== colHeaderLower &&
+                    !val.startsWith('---') &&
+                    !val.startsWith('***')
+                ) {
+                    values.add(val);
+                }
+            }
+        });
+
+        return Array.from(values);
+    }
+
+    function populateSelectors() {
+        if (loadedFiles.length === 0) return;
+
+        const saved = loadConfig();
+        const baseFile = loadedFiles[0];
+        const headerRowIdx = Math.max(0, Math.min(baseFile.rows.length - 1, (parseInt(headerRowInput.value, 10) || 1) - 1));
+        const headerRow = baseFile.rows[headerRowIdx] || [];
+        const sampleRow = findFirstDataRow(baseFile.rows, headerRowIdx);
+        const maxCols = loadedFiles.reduce((maxF, f) => Math.max(maxF, f.rows.reduce((maxR, r) => Math.max(maxR, r.length), 0)), 0);
+
+        tipoDepSelect.innerHTML = '';
+        posSelect.innerHTML = '';
+        medColSelect.innerHTML = `
+            <option value="__top__" data-header-name="__top__">Cabeçalho do Relatório SAP (Topo)</option>
+            <option value="__manual__" data-header-name="__manual__">Digitar manualmente...</option>
+        `;
+        loteColSelect.innerHTML = '<option value="__manual__" data-header-name="__manual__">Digitar manualmente...</option>';
+
+        tipoDepSelect.disabled = false;
+        posSelect.disabled = false;
+        medColSelect.disabled = false;
+        loteColSelect.disabled = false;
+
+        let matchedTipoIdx = -1;
+        let matchedPosIdx = -1;
+        let matchedMedIdx = -1;
+        let matchedLoteIdx = -1;
+
+        for (let i = 0; i < maxCols; i++) {
+            const colLetter = XLSX.utils.encode_col(i);
+            const headerVal = headerRow[i] !== undefined ? String(headerRow[i]).trim() : '';
+            const sampleVal = sampleRow[i] !== undefined ? String(sampleRow[i]).trim() : '';
+
+            if (!headerVal && !sampleVal) continue;
+
+            let label = baseFile.isStructuredTags && headerVal ? `Campo <${headerVal}>` : `Coluna ${colLetter}`;
+            if (!baseFile.isStructuredTags && headerVal) label += ` — ${headerVal}`;
+            if (sampleVal) label += ` (ex: ${sampleVal})`;
+
+            [tipoDepSelect, posSelect, medColSelect, loteColSelect].forEach(sel => {
+                const opt = document.createElement('option');
+                opt.value = String(i);
+                opt.dataset.headerName = headerVal.toLowerCase();
+                opt.textContent = label;
+                sel.appendChild(opt);
+            });
+
+            const hLow = headerVal.toLowerCase();
+            if (saved.savedTipoName && hLow === saved.savedTipoName) matchedTipoIdx = i;
+            if (saved.savedPosName && hLow === saved.savedPosName) matchedPosIdx = i;
+            if (saved.savedMedName && hLow === saved.savedMedName) matchedMedIdx = i;
+            if (saved.savedLoteName && hLow === saved.savedLoteName) matchedLoteIdx = i;
+        }
+
+        for (let i = 0; i < headerRow.length; i++) {
+            const h = String(headerRow[i] || '').trim().toLowerCase();
+            if (!h) continue;
+
+            if (matchedTipoIdx === -1 && (h === 'tp.' || h === 'tp' || h === 'lgtyp' || h.includes('tp.dep') || h.includes('tipo'))) {
+                matchedTipoIdx = i;
+            }
+            if (matchedPosIdx === -1 && (h.includes('posdep') || h === 'lgpla' || h.includes('posi') || h.includes('endere') || h.includes('bin'))) {
+                matchedPosIdx = i;
+            }
+            if (matchedMedIdx === -1 && (h === 'maktx' || h.includes('texto') || h.includes('denomin') || h.includes('descri') || h.includes('medicamento'))) {
+                matchedMedIdx = i;
+            }
+            if (matchedLoteIdx === -1 && (h === 'lote' || h === 'charg' || h.includes('batch'))) {
+                matchedLoteIdx = i;
+            }
+        }
+
+        if (matchedTipoIdx === -1 && saved.savedTipoIdx !== undefined && Number(saved.savedTipoIdx) < maxCols) {
+            matchedTipoIdx = Number(saved.savedTipoIdx);
+        }
+        if (matchedPosIdx === -1 && saved.savedPosIdx !== undefined && Number(saved.savedPosIdx) < maxCols) {
+            matchedPosIdx = Number(saved.savedPosIdx);
+        }
+
+        tipoDepSelect.value = matchedTipoIdx >= 0 ? String(matchedTipoIdx) : '0';
+        posSelect.value = matchedPosIdx >= 0 ? String(matchedPosIdx) : (maxCols > 1 ? '1' : '0');
+
+        // Atualiza Medicamento consolidado de todos os arquivos
+        const topMaterials = [...new Set(loadedFiles.map(f => f.topMaterial).filter(Boolean))];
+        if (matchedMedIdx >= 0) {
+            medColSelect.value = String(matchedMedIdx);
+            if (!medInputManuallyEdited) {
+                const meds = extractAllUniqueValuesFromCol(matchedMedIdx, headerRowIdx);
+                medNameInput.value = meds.join(' / ');
+            }
+        } else if (topMaterials.length > 0) {
+            medColSelect.value = '__top__';
+            if (!medInputManuallyEdited) {
+                medNameInput.value = topMaterials.join(' / ');
+            }
+        } else {
+            medColSelect.value = '__manual__';
+        }
+
+        // Atualiza Lotes consolidados de todos os arquivos
+        if (matchedLoteIdx >= 0) {
+            loteColSelect.value = String(matchedLoteIdx);
+            if (!loteInputManuallyEdited) {
+                const lotes = extractAllUniqueValuesFromCol(matchedLoteIdx, headerRowIdx);
+                loteValueInput.value = lotes.join(', ');
+            }
+        } else {
+            loteColSelect.value = '__manual__';
+        }
+
+        renderAuditPages();
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function buildTableHTML(items, startIndex, showObs, showLote) {
+        let html = `
+            <table class="audit-table">
+                <thead>
+                    <tr>
+                        <th class="col-idx">#</th>
+                        <th class="col-tipodep">Tp. Dep</th>
+                        <th>Posição</th>
+                        ${showLote ? '<th class="col-lote">Lote</th>' : ''}
+                        <th class="col-check">OK</th>
+                        ${showObs ? '<th class="col-obs">Obs.</th>' : ''}
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        items.forEach((item, idx) => {
+            html += `
+                <tr>
+                    <td class="col-idx">${startIndex + idx}</td>
+                    <td class="col-tipodep">${escapeHtml(item.tipoDep)}</td>
+                    <td class="col-address">${escapeHtml(item.pos)}</td>
+                    ${showLote ? `<td class="col-lote">${escapeHtml(item.lote)}</td>` : ''}
+                    <td class="col-check"><span class="check-box-print"></span></td>
+                    ${showObs ? '<td class="col-obs"></td>' : ''}
+                </tr>
+            `;
+        });
+
+        html += `</tbody></table>`;
+        return html;
+    }
+
+    function renderAuditPages() {
+        syncControlsUI();
+        saveConfig();
+
+        if (loadedFiles.length === 0 || posSelect.value === '') {
+            btnPrint.disabled = true;
+            return;
+        }
+
+        const tipoColIdx = Number(tipoDepSelect.value);
+        const posColIdx = Number(posSelect.value);
+        const hasLoteCol = loteColSelect.value !== '__manual__' && loteColSelect.value !== '';
+        const loteColIdx = hasLoteCol ? Number(loteColSelect.value) : -1;
+
+        const manualHeaderIdx = Math.max(0, (parseInt(headerRowInput.value, 10) || 1) - 1);
+        const isProduct = appState.mode === 'product';
+
+        let records = [];
+        const allFoundLotes = new Set();
+
+        // Consolida registros de TODOS os arquivos carregados
+        loadedFiles.forEach(fileObj => {
+            const hIdx = manualHeaderIdx;
+            const startRow = hIdx + 1;
+            const posHeaderLower = String((fileObj.rows[hIdx] || [])[posColIdx] || '').trim().toLowerCase();
+
+            for (let r = startRow; r < fileObj.rows.length; r++) {
+                const row = fileObj.rows[r];
+                if (!row) continue;
+
+                if (row.some(cell => String(cell || '').trim() === '*')) continue;
+
+                const posVal = row[posColIdx] !== undefined && row[posColIdx] !== null ? String(row[posColIdx]).trim() : '';
+                const tipoVal = row[tipoColIdx] !== undefined && row[tipoColIdx] !== null ? String(row[tipoColIdx]).trim() : '';
+                const loteVal = (hasLoteCol && row[loteColIdx] !== undefined && row[loteColIdx] !== null)
+                    ? String(row[loteColIdx]).trim()
+                    : '';
+
+                if (
+                    posVal !== '' &&
+                    posVal.toLowerCase() !== posHeaderLower &&
+                    !posVal.startsWith('---') &&
+                    !posVal.startsWith('***')
+                ) {
+                    if (loteVal) allFoundLotes.add(loteVal);
+                    records.push({
+                        tipoDep: tipoVal,
+                        pos: posVal,
+                        lote: loteVal
+                    });
+                }
+            }
+        });
+
+        // Atualiza automaticamente a caixa de Lotes Consolidados se não editada manualmente
+        if (hasLoteCol && !loteInputManuallyEdited && allFoundLotes.size > 0) {
+            loteValueInput.value = Array.from(allFoundLotes).join(', ');
+        }
+
+        if (appState.unique) {
+            const seen = new Set();
+            records = records.filter(item => {
+                // No modo Produto, diferencia pela combinação TipoDep + Posição + Lote (para mostrar se a mesma posição tem 2 lotes)
+                const key = isProduct
+                    ? `${item.tipoDep}||${item.pos}||${item.lote}`
+                    : `${item.tipoDep}||${item.pos}`;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+        }
+
+        if (appState.sort) {
+            records.sort((a, b) => {
+                const tCmp = a.tipoDep.localeCompare(b.tipoDep, 'pt-BR', { numeric: true, sensitivity: 'base' });
+                if (tCmp !== 0) return tCmp;
+                const pCmp = a.pos.localeCompare(b.pos, 'pt-BR', { numeric: true, sensitivity: 'base' });
+                if (pCmp !== 0) return pCmp;
+                return a.lote.localeCompare(b.lote, 'pt-BR', { numeric: true, sensitivity: 'base' });
+            });
+        }
+
+        if (records.length === 0) {
+            pagesContainer.innerHTML = `<div class="a4-page-empty">Nenhuma posição encontrada. Verifique a "Linha do Cabeçalho" e as colunas selecionadas acima.</div>`;
+            btnPrint.disabled = true;
+            return;
+        }
+
+        btnPrint.disabled = false;
+        const showObs = appState.showObs;
+        const twoCols = appState.twoCols;
+        const showLoteInTable = isProduct && appState.showLoteCol;
+
+        // Capacidade calibrada para enquadrar 100% em uma folha A4 retrato
+        const rowsPerColumn = isProduct ? 38 : 42;
+        const itemsPerPage = twoCols ? rowsPerColumn * 2 : rowsPerColumn;
+
+        const totalItems = records.length;
+        const totalPages = Math.ceil(totalItems / itemsPerPage);
+
+        const titleText = isProduct
+            ? 'CONTAGEM DE POSIÇÕES — PRODUTO ESPECÍFICO'
+            : 'AUDITORIA DE POSIÇÕES VAZIAS';
+
+        const auditorText = escapeHtml(auditorInput.value.trim());
+        let dateText = '';
+        if (dateInput.value) {
+            const parts = dateInput.value.split('-');
+            dateText = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dateInput.value;
+        }
+
+        const medText = escapeHtml(medNameInput.value.trim()) || '________________________________________';
+        const loteText = escapeHtml(loteValueInput.value.trim()) || '____________________';
+        const loteBannerLabel = allFoundLotes.size > 1 ? 'LOTES:' : 'LOTE:';
+
+        let pagesHtml = '';
+
+        for (let p = 0; p < totalPages; p++) {
+            const pageStart = p * itemsPerPage;
+            const pageItems = records.slice(pageStart, pageStart + itemsPerPage);
+            const sideLabel = (p % 2 === 0) ? 'FRENTE' : 'VERSO';
+            const sheetNumber = Math.floor(p / 2) + 1;
+
+            let tablesHtml = '';
+            if (twoCols && pageItems.length > 1) {
+                const mid = Math.ceil(pageItems.length / 2);
+                const leftItems = pageItems.slice(0, mid);
+                const rightItems = pageItems.slice(mid);
+                tablesHtml = `
+                    <div class="tables-wrapper two-columns">
+                        <div class="table-col">${buildTableHTML(leftItems, pageStart + 1, showObs, showLoteInTable)}</div>
+                        <div class="table-col">${buildTableHTML(rightItems, pageStart + mid + 1, showObs, showLoteInTable)}</div>
+                    </div>
+                `;
+            } else {
+                tablesHtml = `
+                    <div class="tables-wrapper">
+                        ${buildTableHTML(pageItems, pageStart + 1, showObs, showLoteInTable)}
+                    </div>
+                `;
+            }
+
+            pagesHtml += `
+                <div class="a4-page">
+                    <div class="page-body">
+                        <div class="sheet-header">
+                            <div class="sheet-title-row">
+                                <div class="sheet-title">${titleText}</div>
+                                <div class="sheet-meta-count">Total: ${totalItems} ${totalItems === 1 ? 'posição' : 'posições'}</div>
+                            </div>
+
+                            <div class="auditor-fields">
+                                <div class="field-line">
+                                    <span class="field-label">NOME:</span>
+                                    <span class="field-value">${auditorText}</span>
+                                </div>
+                                <div class="field-line">
+                                    <span class="field-label">DATA:</span>
+                                    <span class="field-value">${escapeHtml(dateText)}</span>
+                                </div>
+                            </div>
+
+                            ${isProduct ? `
+                                <div class="product-banner">
+                                    <div class="product-banner-item"><strong>MEDICAMENTO:</strong> ${medText}</div>
+                                    <div class="product-banner-item"><strong>${loteBannerLabel}</strong> ${loteText}</div>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        ${tablesHtml}
+                    </div>
+
+                    <div class="sheet-footer">
+                        <span>Folha ${sheetNumber} (${sideLabel}) — Página ${p + 1} de ${totalPages}</span>
+                        <span>Auditoria WM — Imprimir Frente e Verso (A4)</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        pagesContainer.innerHTML = pagesHtml;
+    }
+
+    function readSingleFileAsync(file) {
+        return new Promise((resolve, reject) => {
+            const fileNameLower = file.name.toLowerCase();
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                try {
+                    const buffer = e.target.result;
+                    const decodedText = decodeFileBuffer(buffer);
+                    let rows = [];
+                    let isStructured = false;
+
+                    if (fileNameLower.endsWith('.html') || fileNameLower.endsWith('.htm')) {
+                        const htmlRows = parseHtmlTablesToRows(decodedText);
+                        if (!htmlRows) throw new Error(`Nenhuma tabela encontrada em ${file.name}`);
+                        rows = htmlRows;
+                    } else if (fileNameLower.endsWith('.xml') || file.type === 'text/xml' || file.type === 'application/xml') {
+                        const parsed = parseXmlUniversal(decodedText);
+                        rows = parsed.rows;
+                        isStructured = parsed.structured;
+                    } else if (/<table[\s>]/i.test(decodedText.slice(0, 3000)) && /<tr[\s>]/i.test(decodedText.slice(0, 3000))) {
+                        rows = parseHtmlTablesToRows(decodedText);
+                    } else if (decodedText.includes('\t')) {
+                        rows = parseDelimitedTextToRows(decodedText);
+                    } else {
+                        const data = new Uint8Array(buffer);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+                    }
+
+                    const detectedHeaderIdx = isStructured ? 0 : detectHeaderRowIndex(rows);
+                    const topMaterial = extractTopMaterialFromSapHeader(rows, detectedHeaderIdx);
+
+                    resolve({
+                        id: `${file.name}_${file.size}_${Date.now()}_${Math.random()}`,
+                        name: file.name,
+                        rows,
+                        isStructuredTags: isStructured,
+                        headerRowIdx: detectedHeaderIdx,
+                        topMaterial
+                    });
+                } catch (err) {
+                    reject(err);
+                }
+            };
+
+            reader.onerror = () => reject(new Error(`Falha ao ler o arquivo ${file.name}`));
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    async function handleFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+
+        const filesArray = Array.from(fileList);
+        let addedCount = 0;
+
+        for (const file of filesArray) {
+            try {
+                const parsedFile = await readSingleFileAsync(file);
+                const alreadyExists = loadedFiles.some(
+                    f => f.name === parsedFile.name && f.rows.length === parsedFile.rows.length && f.topMaterial === parsedFile.topMaterial
+                );
+                if (!alreadyExists) {
+                    loadedFiles.push(parsedFile);
+                    addedCount++;
+                }
+            } catch (err) {
+                alert('Erro ao ler o arquivo "' + file.name + '": ' + err.message);
+                console.error(err);
+            }
+        }
+
+        if (loadedFiles.length > 0) {
+            // Se carregou mais de 1 arquivo (ex: mesmo medicamento com lotes diferentes), ativa automaticamente o modo Produto
+            if (loadedFiles.length > 1) {
+                appState.mode = 'product';
+                appState.showLoteCol = true;
+            }
+            headerRowInput.value = loadedFiles[0].headerRowIdx + 1;
+            const totalLines = loadedFiles.reduce((acc, f) => acc + f.rows.length, 0);
+            fileInfoToast.textContent = `${loadedFiles.length} ${loadedFiles.length === 1 ? 'arquivo ativo' : 'arquivos ativos'} (${totalLines} linhas lidas).`;
+            renderLoadedFilesBar();
+            populateSelectors();
+        }
+    }
+
+    // Eventos de Upload Múltiplo (sem bloqueio de <label> ou filtro accept no Windows)
+    dropZone.addEventListener('click', (e) => {
+        if (e.target !== fileInput) {
+            fileInput.click();
+        }
+    });
+
+    dropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInput.click();
+        }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+            handleFiles(e.target.files);
+            e.target.value = '';
+        }
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('dragover');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            handleFiles(e.dataTransfer.files);
+        }
+    });
+
+    // Alternância bidirecional livre entre Posições Vazias e Contagem de Produto
+    tabEmpty.addEventListener('click', (e) => {
+        e.preventDefault();
+        appState.mode = 'empty';
+        renderAuditPages();
+    });
+
+    tabProduct.addEventListener('click', (e) => {
+        e.preventDefault();
+        appState.mode = 'product';
+        renderAuditPages();
+    });
+
+    // Toggle switches inferiores reativos
+    toggleUnique.addEventListener('click', (e) => {
+        e.preventDefault();
+        appState.unique = !appState.unique;
+        renderAuditPages();
+    });
+
+    toggleSort.addEventListener('click', (e) => {
+        e.preventDefault();
+        appState.sort = !appState.sort;
+        renderAuditPages();
+    });
+
+    toggleShowLoteCol.addEventListener('click', (e) => {
+        e.preventDefault();
+        appState.showLoteCol = !appState.showLoteCol;
+        renderAuditPages();
+    });
+
+    toggleShowObs.addEventListener('click', (e) => {
+        e.preventDefault();
+        appState.showObs = !appState.showObs;
+        renderAuditPages();
+    });
+
+    toggleTwoCols.addEventListener('click', (e) => {
+        e.preventDefault();
+        appState.twoCols = !appState.twoCols;
+        renderAuditPages();
+    });
+
+    // Eventos de seleção de Medicamento e Lote
+    medColSelect.addEventListener('change', () => {
+        medInputManuallyEdited = false;
+        const headerRowIdx = Math.max(0, (parseInt(headerRowInput.value, 10) || 1) - 1);
+        if (medColSelect.value === '__top__') {
+            const topMaterials = [...new Set(loadedFiles.map(f => f.topMaterial).filter(Boolean))];
+            medNameInput.value = topMaterials.join(' / ');
+        } else if (medColSelect.value !== '__manual__') {
+            const meds = extractAllUniqueValuesFromCol(Number(medColSelect.value), headerRowIdx);
+            medNameInput.value = meds.join(' / ');
+        }
+        renderAuditPages();
+    });
+
+    loteColSelect.addEventListener('change', () => {
+        loteInputManuallyEdited = false;
+        const headerRowIdx = Math.max(0, (parseInt(headerRowInput.value, 10) || 1) - 1);
+        if (loteColSelect.value !== '__manual__') {
+            const lotes = extractAllUniqueValuesFromCol(Number(loteColSelect.value), headerRowIdx);
+            loteValueInput.value = lotes.join(', ');
+        }
+        renderAuditPages();
+    });
+
+    medNameInput.addEventListener('input', () => {
+        medInputManuallyEdited = true;
+        renderAuditPages();
+    });
+
+    loteValueInput.addEventListener('input', () => {
+        loteInputManuallyEdited = true;
+        renderAuditPages();
+    });
+
+    headerRowInput.addEventListener('change', () => {
+        if (loadedFiles.length > 0) populateSelectors();
+    });
+
+    auditorInput.addEventListener('input', renderAuditPages);
+    dateInput.addEventListener('change', renderAuditPages);
+
+    btnToday.addEventListener('click', () => {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        dateInput.value = `${yyyy}-${mm}-${dd}`;
+        renderAuditPages();
+    });
+
+    btnClearDate.addEventListener('click', () => {
+        dateInput.value = '';
+        renderAuditPages();
+    });
+
+    tipoDepSelect.addEventListener('change', renderAuditPages);
+    posSelect.addEventListener('change', renderAuditPages);
+
+    btnClearData.addEventListener('click', clearAllData);
+
+    btnPrint.addEventListener('click', () => {
+        window.print();
+    });
+
+    btnResetMemory.addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        appState = {
+            mode: 'empty',
+            unique: true,
+            sort: true,
+            showLoteCol: true,
+            showObs: true,
+            twoCols: true
+        };
+        memoryStatus.textContent = 'Formato resetado!';
+        if (loadedFiles.length > 0) {
+            populateSelectors();
+        } else {
+            syncControlsUI();
+        }
+    });
+
+    // Inicializar
+    loadConfig();
+    syncControlsUI();
+</script>
+
+</body>
+</html>
